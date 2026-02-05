@@ -1,0 +1,53 @@
+version: '3.8'
+
+services:
+  db:
+    image: postgres:15-alpine
+    container_name: pm-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: pmuser
+      POSTGRES_PASSWORD: pmpass2026
+      POSTGRES_DB: projectmgmt
+    volumes:
+      - pm_pgdata:/var/lib/postgresql/data
+    ports:
+      - "5434:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pmuser -d projectmgmt"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: pm-backend
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://pmuser:pmpass2026@db:5432/projectmgmt
+      JWT_SECRET: pm-jwt-secret-2026-innovatehub
+      PORT: 5011
+      NODE_ENV: production
+    ports:
+      - "5011:5011"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: pm-frontend
+    restart: unless-stopped
+    environment:
+      VITE_API_URL: http://localhost:5011/api
+    ports:
+      - "3101:80"
+    depends_on:
+      - backend
+
+volumes:
+  pm_pgdata:
